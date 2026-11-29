@@ -1,0 +1,851 @@
+<!doctype html><html lang="ro"><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Atelier Smith Chart</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<style>
+/* Concept: foaie de laborator RF. Diagrama în centru, panou de comandă lateral, culori fixe pe fiecare construcție (r, x, σ, rază, rotație, dmin, dmax). */
+:root{
+  --bg:#EDF1EF; --panel:#FFFFFF; --face:#FCFEFD; --ring:#E3EBE8; --ink:#12201D; --muted:#536661;
+  --line:#CFD9D5; --grid:#A9BBB5; --gridStrong:#566B65; --accent:#0B7A69; --accentInk:#FFFFFF; --soft:#E6F1EE;
+  --c-r:#1B5FD6; --c-x:#D4600A; --c-sigma:#B0267A; --c-ray:#6A45C2; --c-rot:#0B7A69;
+  --c-dmin:#C42B2B; --c-dmax:#2F8A3E; --c-q:#B7791F; --c-wtg:#0B7A69; --c-wtl:#6A45C2; --c-ang:#D4600A;
+  --pt:#12201D; --ok:#1E8A3C; --warn:#B7791F; --bad:#C42B2B;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0E1614; --panel:#16211F; --face:#121C1A; --ring:#1B2825; --ink:#E7F0ED; --muted:#98ACA6;
+    --line:#2B3B37; --grid:#3E5550; --gridStrong:#7E9892; --accent:#3FD0B3; --accentInk:#06231D; --soft:#1B2D29;
+    --c-r:#6BA4FF; --c-x:#FF9B4E; --c-sigma:#F27CC3; --c-ray:#B79DFF; --c-rot:#3FD0B3;
+    --c-dmin:#FF7D7D; --c-dmax:#74D383; --c-q:#E7B35A; --c-wtg:#3FD0B3; --c-wtl:#B79DFF; --c-ang:#FF9B4E;
+    --pt:#F4FBF9; --ok:#6FD58A; --warn:#E7B35A; --bad:#FF7D7D; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0E1614; --panel:#16211F; --face:#121C1A; --ring:#1B2825; --ink:#E7F0ED; --muted:#98ACA6;
+  --line:#2B3B37; --grid:#3E5550; --gridStrong:#7E9892; --accent:#3FD0B3; --accentInk:#06231D; --soft:#1B2D29;
+  --c-r:#6BA4FF; --c-x:#FF9B4E; --c-sigma:#F27CC3; --c-ray:#B79DFF; --c-rot:#3FD0B3;
+  --c-dmin:#FF7D7D; --c-dmax:#74D383; --c-q:#E7B35A; --c-wtg:#3FD0B3; --c-wtl:#B79DFF; --c-ang:#FF9B4E;
+  --pt:#F4FBF9; --ok:#6FD58A; --warn:#E7B35A; --bad:#FF7D7D; color-scheme:dark;
+}
+body{background:var(--bg);color:var(--ink)}
+#root{font-family:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;font-size:14px;line-height:1.5}
+.wrap{max-width:1280px;margin:0 auto;padding-block:20px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.mono,.mono *{font-family:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.h-label{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:7px;padding:6px 12px;font-weight:500;cursor:pointer;font-size:13px;line-height:1.3}
+.btn:hover{border-color:var(--gridStrong)}
+.btn:focus-visible,.inp:focus-visible,.chip:focus-visible,.tab:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn-primary{background:var(--accent);color:var(--accentInk);border-color:var(--accent)}
+.btn-danger{color:var(--bad);border-color:var(--bad)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.inp{width:100%;border:1px solid var(--line);background:var(--face);color:var(--ink);border-radius:7px;padding:6px 9px;font-family:'IBM Plex Mono',monospace;font-size:13px}
+textarea.inp{font-family:'IBM Plex Sans',sans-serif;resize:vertical}
+.tab{padding:9px 16px;border:1px solid transparent;border-bottom:2px solid transparent;background:none;color:var(--muted);font-weight:600;cursor:pointer;font-size:14px}
+.tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.chip{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:12px;background:var(--panel);color:var(--ink);cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--soft);border-color:var(--accent)}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+.step{display:flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);cursor:pointer;font-size:12px;color:var(--muted);text-align:left}
+.step b{width:20px;height:20px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--line);color:var(--ink);font-size:11px;flex:none}
+.step[aria-current="step"]{border-color:var(--accent);color:var(--ink);background:var(--soft)}
+.step[aria-current="step"] b{background:var(--accent);color:var(--accentInk)}
+[data-tip]{position:relative;cursor:help;border-bottom:1px dotted var(--muted)}
+[data-tip]:hover::after,[data-tip]:focus::after{content:attr(data-tip);position:absolute;left:0;bottom:calc(100% + 6px);z-index:30;width:max-content;max-width:min(280px,70vw);background:var(--ink);color:var(--bg);padding:6px 9px;border-radius:6px;font:400 12px/1.4 'IBM Plex Sans',sans-serif;text-transform:none;letter-spacing:0;white-space:normal}
+table.vals{width:100%;border-collapse:collapse}
+table.vals td{padding:5px 0;border-bottom:1px solid var(--line);vertical-align:top}
+table.vals td:last-child{text-align:right;padding-left:10px;word-break:break-word}
+/* diagrama */
+.svgchart{width:100%;height:auto;display:block;max-height:min(86vh,820px);margin:0 auto;user-select:none;-webkit-user-select:none}
+.face{fill:var(--face);stroke:var(--gridStrong);stroke-width:1.6}
+.ring-bg{fill:var(--ring);stroke:var(--gridStrong);stroke-width:1}
+.ring-l{fill:none;stroke:var(--gridStrong);stroke-width:.8}
+.tick{fill:none;stroke:var(--gridStrong)}
+.g-line{fill:none;stroke:var(--grid);stroke-width:.9}
+.g-hi{stroke:var(--gridStrong);stroke-width:1.7}
+.g-dim{opacity:.35}
+.t{font:500 9px 'IBM Plex Mono',monospace;fill:var(--muted);paint-order:stroke;stroke:var(--face);stroke-width:3px;stroke-linejoin:round}
+.tr{font:500 8.6px 'IBM Plex Mono',monospace;fill:var(--ink);paint-order:stroke;stroke:var(--ring);stroke-width:2.5px;stroke-linejoin:round}
+.tb{font:600 10px 'IBM Plex Mono',monospace;paint-order:stroke;stroke:var(--face);stroke-width:3.5px;stroke-linejoin:round}
+.ov{fill:none;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
+.draw{stroke-dasharray:1;stroke-dashoffset:0;animation:draw 1s ease-out}
+@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.fadein{animation:fadein .5s ease-out}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion: reduce){.draw,.fadein{animation:none}}
+.ruler-t{font:500 9px 'IBM Plex Mono',monospace;fill:var(--muted)}
+.ruler-h{font:600 11px 'IBM Plex Mono',monospace;fill:var(--ink)}
+</style>
+<div id="root"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js"></script>
+<script>
+const { useState, useMemo, useRef, useEffect } = React;
+const html = htm.bind(React.createElement);
+
+/* =============== Matematică =============== */
+const C0 = 29.9792458; // viteza luminii în cm·GHz
+const DEG = 180 / Math.PI;
+const R = 300; // raza cercului unitate în unități SVG
+const mod = (a, m) => ((a % m) + m) % m;
+const num = (s) => {
+  if (s === null || s === undefined || s === '') return null;
+  const v = parseFloat(String(s).replace(',', '.'));
+  return Number.isFinite(v) ? v : null;
+};
+const fmt = (v, d = 3) => {
+  if (v === null || v === undefined || Number.isNaN(v)) return '—';
+  if (!Number.isFinite(v)) return v > 0 ? '∞' : '−∞';
+  if (Math.abs(v) >= 1e5) return v.toExponential(2);
+  const s = (+v.toFixed(d)).toString();
+  return s === '-0' ? '0' : s.replace('-', '−');
+};
+const raw = (v, d = 2) => String(+v.toFixed(d));
+const cx = (a, b, d = 3, unit = '') => {
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return '∞';
+  return `${fmt(a, d)} ${b < 0 ? '−' : '+'} j${fmt(Math.abs(b), d)}${unit}`;
+};
+const norm05 = (v) => { const q = mod(v, 0.5); return q > 0.5 - 1e-9 ? 0 : q; };
+const wrap180 = (p) => { let q = mod(p + 180, 360) - 180; return q === -180 ? 180 : q; };
+
+const zToG = (r, x) => { const den = (r + 1) * (r + 1) + x * x; return { gr: (r * r - 1 + x * x) / den, gi: (2 * x) / den }; };
+const gToZ = (gr, gi) => { const den = (1 - gr) * (1 - gr) + gi * gi; return { r: (1 - gr * gr - gi * gi) / den, x: (2 * gi) / den }; };
+
+function calc({ Zc, Rs, Xs, lambda, l }) {
+  const r = Rs / Zc, x = Xs / Zc;
+  const g = zToG(r, x);
+  const mag = Math.hypot(g.gr, g.gi);
+  const phi = mag < 1e-12 ? 0 : Math.atan2(g.gi, g.gr) * DEG;
+  const sigma = mag >= 1 - 1e-12 ? Infinity : (1 + mag) / (1 - mag);
+  const RL = mag < 1e-12 ? Infinity : -20 * Math.log10(mag);
+  const pWTG = norm05((180 - phi) / 720);
+  const pWTL = norm05(0.5 - pWTG);
+  const dminL = norm05(0.5 - pWTG);
+  const dmaxL = norm05(0.25 - pWTG);
+  const hasLam = lambda > 0;
+  const ratio = hasLam && l !== null && l !== undefined && Number.isFinite(l) ? l / lambda : null;
+  let gin = null, zin = null, pIn = null, phin = null;
+  if (ratio !== null) {
+    const ph = phi - 720 * ratio;
+    phin = wrap180(ph);
+    gin = { gr: mag * Math.cos(ph / DEG), gi: mag * Math.sin(ph / DEG) };
+    zin = gToZ(gin.gr, gin.gi);
+    pIn = norm05(pWTG + ratio);
+  }
+  return { r, x, g, mag, phi, sigma, RL, pWTG, pWTL, dminL, dmaxL, lambda: hasLam ? lambda : null, ratio, gin, zin, pIn, phin };
+}
+
+/* =============== Geometrie SVG =============== */
+const f1 = (n) => n.toFixed(2);
+const polar = (rad, phiDeg) => [rad * Math.cos(phiDeg / DEG), -rad * Math.sin(phiDeg / DEG)];
+const arcPoints = (rad, phi0, sweep) => {
+  const n = Math.max(6, Math.ceil(Math.abs(sweep) / 3));
+  const out = [];
+  for (let k = 0; k <= n; k++) { const p = polar(rad, phi0 - (sweep * k) / n); out.push(f1(p[0]) + ',' + f1(p[1])); }
+  return out.join(' ');
+};
+const xArcPath = (x) => {
+  const a = Math.abs(x);
+  if (a < 1e-9) return `M ${R} 0 L ${-R} 0`;
+  const ex = (a * a - 1) / (a * a + 1), ey = (2 * a) / (a * a + 1);
+  const sgn = x > 0 ? 1 : -1;
+  return `M ${R} 0 A ${f1(R / a)} ${f1(R / a)} 0 0 ${x > 0 ? 1 : 0} ${f1(ex * R)} ${f1(-sgn * ey * R)}`;
+};
+const R_LIST = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.8, 1, 1.2, 1.5, 2, 3, 5, 10];
+const X_LIST = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.8, 1, 1.2, 1.5, 2, 3, 5];
+const RW0 = R + 6, RW1 = R + 34, RL1 = R + 62, RA1 = R + 92; // limitele inelelor: WTG, WTL, unghi
+const posTxt = (v) => (v === 0 ? '0.0' : String(+v.toFixed(3)));
+
+const ringLabel = (key, rad, phi, text, cls) => {
+  const [x, y] = polar(rad, phi);
+  const th = -phi;
+  const bottom = Math.sin(phi / DEG) < -1e-9;
+  const rot = bottom ? th - 90 : th + 90;
+  return html`<text key=${key} className=${cls} x=${f1(x)} y=${f1(y)} textAnchor="middle" dominantBaseline="central" transform=${`rotate(${f1(rot)} ${f1(x)} ${f1(y)})`}>${text}</text>`;
+};
+const tickD = (rIn, len, phis) => phis.map((ph) => { const a = polar(rIn, ph), b = polar(rIn + len, ph); return `M${f1(a[0])} ${f1(a[1])}L${f1(b[0])} ${f1(b[1])}`; }).join('');
+
+const Grid = React.memo(function Grid({ zoom }) {
+  const out = [];
+  out.push(html`<circle key="rbg" r=${RA1} className="ring-bg" />`);
+  out.push(html`<circle key="rl1" r=${RL1} className="ring-l" />`);
+  out.push(html`<circle key="rl2" r=${RW1} className="ring-l" />`);
+  out.push(html`<circle key="rl3" r=${RW0} className="ring-l" />`);
+  out.push(html`<circle key="face" r=${R} className="face" />`);
+  // cercuri r
+  R_LIST.forEach((r) => {
+    out.push(html`<circle key=${'r' + r} className=${'g-line' + (r === 1 ? ' g-hi' : '')} cx=${f1((r / (r + 1)) * R)} cy="0" r=${f1(R / (r + 1))} />`);
+  });
+  // arce x
+  X_LIST.forEach((x) => {
+    out.push(html`<path key=${'xp' + x} className="g-line" d=${xArcPath(x)} />`);
+    out.push(html`<path key=${'xn' + x} className="g-line" d=${xArcPath(-x)} />`);
+  });
+  out.push(html`<line key="ax" x1=${-R} y1="0" x2=${R} y2="0" className="g-line g-hi" />`);
+  // etichete r pe axa orizontală
+  out.push(html`<text key="r0" className="t" x=${-R + 4} y="-6" textAnchor="start">0</text>`);
+  R_LIST.forEach((r) => {
+    const gx = ((r - 1) / (r + 1)) * R;
+    out.push(html`<text key=${'rt' + r} className="t" x=${f1(gx)} y="-5" textAnchor="middle" style=${r === 1 ? { fontWeight: 700, fill: 'var(--ink)' } : null}>${String(r)}</text>`);
+  });
+  // etichete x pe cercul unitate
+  X_LIST.forEach((x) => {
+    const ex = (x * x - 1) / (x * x + 1), ey = (2 * x) / (x * x + 1);
+    const k = (R - 12) / R;
+    out.push(html`<text key=${'xl' + x} className="t" x=${f1(ex * R * k)} y=${f1(-ey * R * k)} textAnchor="middle" dominantBaseline="central">${String(x)}</text>`);
+    out.push(html`<text key=${'xm' + x} className="t" x=${f1(ex * R * k)} y=${f1(ey * R * k)} textAnchor="middle" dominantBaseline="central">${'−' + x}</text>`);
+  });
+  // capete axă
+  out.push(html`<circle key="scc" cx=${-R} cy="0" r="3.5" style=${{ fill: 'var(--ink)' }} />`);
+  out.push(html`<circle key="gol" cx=${R} cy="0" r="3.5" style=${{ fill: 'var(--ink)' }} />`);
+  out.push(html`<text key="scct" className="tb" x=${-R + 7} y="17" textAnchor="start" style=${{ fill: 'var(--ink)' }}>SCC · Umin</text>`);
+  out.push(html`<text key="scct2" className="t" x=${-R + 7} y="28" textAnchor="start">poz WTG = 0.0</text>`);
+  out.push(html`<text key="golt" className="tb" x=${R - 7} y="17" textAnchor="end" style=${{ fill: 'var(--ink)' }}>GOL · Umax</text>`);
+  out.push(html`<text key="golt2" className="t" x=${R - 7} y="28" textAnchor="end">poz WTG = 0.25</text>`);
+  // inelul WTG, WTL (aceleași unghiuri) și inelul unghiului
+  const dMaj = [], dMid = [], dMin = [], lMaj = [], lMid = [], lMin = [];
+  const labStep = zoom >= 2 ? 2 : 10;
+  const wl = [];
+  for (let i = 0; i < 100; i++) {
+    const pos = i * 0.005, ph = 180 - 720 * pos;
+    const t = i % 10 === 0 ? 0 : i % 2 === 0 ? 1 : 2;
+    [dMaj, dMid, dMin][t].push(ph);
+    [lMaj, lMid, lMin][t].push(ph);
+    if (i % labStep === 0) {
+      const big = i % 10 === 0;
+      wl.push(ringLabel('wg' + i, R + 25, ph, posTxt(pos), 'tr'));
+      wl.push(ringLabel('wl' + i, R + 53, ph, posTxt(norm05(0.5 - pos)), 'tr'));
+    }
+  }
+  [[dMaj, 12, 'tk1'], [dMid, 7, 'tk2'], [dMin, 3.5, 'tk3']].forEach(([arr, len, k]) => {
+    out.push(html`<path key=${'wg' + k} className="tick" d=${tickD(RW0, len, arr)} />`);
+    out.push(html`<path key=${'wl' + k} className="tick" d=${tickD(RW1, len, arr)} />`);
+  });
+  const aMaj = [], aMin = [];
+  for (let a = -175; a <= 180; a += 5) { (a % 10 === 0 ? aMaj : aMin).push(a); }
+  out.push(html`<path key="am1" className="tick" d=${tickD(RL1, 12, aMaj)} />`);
+  out.push(html`<path key="am2" className="tick" d=${tickD(RL1, 6, aMin)} />`);
+  aMaj.forEach((a) => out.push(ringLabel('al' + a, R + 80, a, a === 180 ? '±180' : String(a), 'tr')));
+  out.push(...wl);
+  // etichete de inel (pe axa verticală, sus și jos)
+  return html`<g>${out}</g>`;
+});
+
+/* =============== Diagrama Smith (SVG interactiv) =============== */
+function Overlays({ c, ov, tag }) {
+  const it = [];
+  const rad = c.mag * R;
+  const rr = c.r, xx = c.x;
+  const k = (s) => tag + s;
+  if (ov.rx) {
+    it.push(html`<circle key=${k('rc')} className="ov draw" pathLength="1" cx=${f1((rr / (rr + 1)) * R)} cy="0" r=${f1(R / (rr + 1))} style=${{ stroke: 'var(--c-r)' }} />`);
+    it.push(html`<path key=${k('xa')} className="ov draw" pathLength="1" d=${xArcPath(xx)} style=${{ stroke: 'var(--c-x)' }} />`);
+    const lx = ((rr - 1) / (rr + 1)) * R;
+    it.push(html`<text key=${k('rtag')} className="tb fadein" x=${f1(lx)} y="14" textAnchor="middle" style=${{ fill: 'var(--c-r)' }}>${'r = ' + fmt(rr, 2)}</text>`);
+    const a = Math.abs(xx), ex = (a * a - 1) / (a * a + 1), ey = (2 * a) / (a * a + 1);
+    if (a > 1e-6) {
+      const sg = xx > 0 ? 1 : -1, kk = (R - 30) / R;
+      it.push(html`<text key=${k('xtag')} className="tb fadein" x=${f1(ex * R * kk)} y=${f1(-sg * ey * R * kk)} textAnchor="middle" dominantBaseline="central" style=${{ fill: 'var(--c-x)' }}>${'x = ' + (xx > 0 ? '+' : '−') + fmt(a, 2)}</text>`);
+    }
+  }
+  if (ov.sigma && rad > 0.5) {
+    it.push(html`<circle key=${k('sc')} className="ov draw" pathLength="1" r=${f1(rad)} style=${{ stroke: 'var(--c-sigma)', strokeDasharray: undefined }} />`);
+    it.push(html`<circle key=${k('s1')} cx=${f1(rad)} cy="0" r="5" style=${{ fill: 'var(--c-sigma)' }} />`);
+    it.push(html`<circle key=${k('s2')} cx=${f1(-rad)} cy="0" r="4" style=${{ fill: 'var(--c-sigma)', opacity: 0.7 }} />`);
+    it.push(html`<text key=${k('s1t')} className="tb fadein" x=${f1(rad - 6)} y="-12" textAnchor="end" style=${{ fill: 'var(--c-sigma)' }}>${'σ = ' + fmt(c.sigma, 2)}</text>`);
+    it.push(html`<text key=${k('s2t')} className="tb fadein" x=${f1(-rad + 6)} y="-12" textAnchor="start" style=${{ fill: 'var(--c-sigma)' }}>${'1/σ = ' + fmt(1 / c.sigma, 3)}</text>`);
+  }
+  if (ov.ray && rad > 0.5) {
+    const e = polar(RA1, c.phi);
+    it.push(html`<line key=${k('ray')} className="ov draw" pathLength="1" x1="0" y1="0" x2=${f1(e[0])} y2=${f1(e[1])} style=${{ stroke: 'var(--c-ray)', strokeWidth: 2.2 }} />`);
+    [[RW0, RW1, 'var(--c-wtg)', 'g'], [RW1, RL1, 'var(--c-wtl)', 'l'], [RL1, RA1, 'var(--c-ang)', 'a']].forEach(([a0, a1, col, id]) => {
+      const p0 = polar(a0, c.phi), p1 = polar(a1, c.phi), pm = polar((a0 + a1) / 2, c.phi);
+      it.push(html`<line key=${k('rl' + id)} x1=${f1(p0[0])} y1=${f1(p0[1])} x2=${f1(p1[0])} y2=${f1(p1[1])} style=${{ stroke: col, strokeWidth: 4.5 }} />`);
+      it.push(html`<circle key=${k('rd' + id)} cx=${f1(pm[0])} cy=${f1(pm[1])} r="3.6" style=${{ fill: col, stroke: 'var(--panel)', strokeWidth: 1.5 }} />`);
+    });
+  }
+  const showD = ov.dmm || ov.quarter;
+  if (showD && rad > 0.5) {
+    const rMax = Math.max(3, rad + 6), rMin = Math.max(3, rad - 6);
+    it.push(html`<polyline key=${k('dmax')} className="ov draw" pathLength="1" points=${arcPoints(rMax, c.phi, 720 * c.dmaxL)} style=${{ stroke: 'var(--c-dmax)', strokeWidth: 3 }} />`);
+    it.push(html`<polyline key=${k('dmin')} className="ov draw" pathLength="1" points=${arcPoints(rMin, c.phi, 720 * c.dminL)} style=${{ stroke: 'var(--c-dmin)', strokeWidth: 3 }} />`);
+    const lam = c.lambda;
+    const tMax = 'Umax · dmax=' + fmt(c.dmaxL, 3) + 'λ' + (lam ? ' (' + fmt(c.dmaxL * lam, 2) + ' cm)' : '');
+    const tMin = 'Umin · dmin=' + fmt(c.dminL, 3) + 'λ' + (lam ? ' (' + fmt(c.dminL * lam, 2) + ' cm)' : '');
+    it.push(html`<text key=${k('dmaxt')} className="tb fadein" x=${f1(R - 7)} y="42" textAnchor="end" style=${{ fill: 'var(--c-dmax)' }}>${tMax}</text>`);
+    it.push(html`<text key=${k('dmint')} className="tb fadein" x=${f1(-R + 7)} y="42" textAnchor="start" style=${{ fill: 'var(--c-dmin)' }}>${tMin}</text>`);
+  }
+  if (ov.quarter && rad > 0.5) {
+    it.push(html`<circle key=${k('qm')} cx=${f1(rad)} cy="0" r="7" className="fadein" style=${{ fill: 'none', stroke: 'var(--c-q)', strokeWidth: 3 }} />`);
+    it.push(html`<circle key=${k('qn')} cx=${f1(-rad)} cy="0" r="7" className="fadein" style=${{ fill: 'none', stroke: 'var(--c-q)', strokeWidth: 3 }} />`);
+    it.push(html`<text key=${k('qmt')} className="tb fadein" x=${f1(rad - 6)} y="-28" textAnchor="end" style=${{ fill: 'var(--c-q)' }}>${"M: z'M = σ = " + fmt(c.sigma, 2)}</text>`);
+    it.push(html`<text key=${k('qnt')} className="tb fadein" x=${f1(-rad + 6)} y="-28" textAnchor="start" style=${{ fill: 'var(--c-q)' }}>${"N: z'N = 1/σ = " + fmt(1 / c.sigma, 3)}</text>`);
+  }
+  if (ov.rot && c.ratio !== null && rad > 0.5) {
+    const sw = 720 * c.ratio;
+    it.push(html`<polyline key=${k('rot')} className="ov draw" pathLength="1" points=${arcPoints(rad, c.phi, sw)} style=${{ stroke: 'var(--c-rot)', strokeWidth: 4 }} />`);
+    const pe = c.phi - sw, [ex, ey] = polar(rad, pe);
+    const dx = Math.sin(pe / DEG), dy = Math.cos(pe / DEG), px = Math.cos(pe / DEG), py = -Math.sin(pe / DEG);
+    it.push(html`<polygon key=${k('arr')} className="fadein" points=${`${f1(ex + 11 * dx)},${f1(ey + 11 * dy)} ${f1(ex + 5 * px)},${f1(ey + 5 * py)} ${f1(ex - 5 * px)},${f1(ey - 5 * py)}`} style=${{ fill: 'var(--c-rot)' }} />`);
+    it.push(html`<line key=${k('zl')} x1="0" y1="0" x2=${f1(ex)} y2=${f1(ey)} style=${{ stroke: 'var(--c-rot)', strokeWidth: 1.4, strokeDasharray: '4 4' }} />`);
+    it.push(html`<circle key=${k('zin')} cx=${f1(ex)} cy=${f1(ey)} r="6" className="fadein" style=${{ fill: 'var(--panel)', stroke: 'var(--c-rot)', strokeWidth: 3 }} />`);
+    const lp = polar(Math.max(18, rad * 0.8), c.phi - sw / 2);
+    it.push(html`<text key=${k('rott')} className="tb fadein" x=${f1(lp[0])} y=${f1(lp[1])} textAnchor="middle" dominantBaseline="central" style=${{ fill: 'var(--c-rot)' }}>${'l/λ = ' + fmt(c.ratio, 3)}</text>`);
+    const lt = polar(rad + 16, pe);
+    it.push(html`<text key=${k('zint')} className="tb fadein" x=${f1(lt[0])} y=${f1(lt[1])} textAnchor="middle" dominantBaseline="central" style=${{ fill: 'var(--c-rot)' }}>zin</text>`);
+  }
+  return html`<g>${it}</g>`;
+}
+
+function SmithChart({ calc: c, showMain = true, ov = {}, extra = [], onPick, dragMode = 'drag', zoom = 1, label = 'zs', tag = 'x', hover = true }) {
+  const svgRef = useRef(null);
+  const dragging = useRef(false);
+  const [hov, setHov] = useState(null);
+  const gp = c ? { x: c.g.gr * R, y: -c.g.gi * R } : null;
+  let vb = [-425, -425, 850, 850];
+  if (zoom > 1) {
+    const size = 850 / zoom;
+    const cxp = gp ? gp.x : 0, cyp = gp ? gp.y : 0;
+    vb = [Math.max(-425, Math.min(425 - size, cxp - size / 2)), Math.max(-425, Math.min(425 - size, cyp - size / 2)), size, size];
+  }
+  const toG = (e) => {
+    const s = svgRef.current; if (!s) return null;
+    const m = s.getScreenCTM(); if (!m) return null;
+    const p = s.createSVGPoint(); p.x = e.clientX; p.y = e.clientY;
+    const q = p.matrixTransform(m.inverse());
+    let gr = q.x / R, gi = -q.y / R;
+    const mg = Math.hypot(gr, gi);
+    if (mg > 0.995) { gr *= 0.995 / mg; gi *= 0.995 / mg; }
+    return { gr, gi, out: mg > 1.0 };
+  };
+  const down = (e) => {
+    if (!onPick) return;
+    const g = toG(e); if (!g) return;
+    try { svgRef.current.setPointerCapture(e.pointerId); } catch (_) {}
+    dragging.current = true;
+    onPick(g.gr, g.gi, 'down');
+  };
+  const move = (e) => {
+    const g = toG(e); if (!g) return;
+    if (dragging.current && onPick && dragMode === 'drag') onPick(g.gr, g.gi, 'move');
+    if (hover) setHov(g.out ? null : g);
+  };
+  const up = () => { dragging.current = false; };
+  const hz = hov ? gToZ(hov.gr, hov.gi) : null;
+  return html`<div>
+    ${hover && html`<div className="mono" style=${{ fontSize: 12, color: 'var(--muted)', minHeight: 20, display: 'flex', gap: 14, flexWrap: 'wrap' }}>
+      ${hz ? html`<span>cursor: r=<b style=${{ color: 'var(--c-r)' }}>${fmt(hz.r, 2)}</b> x=<b style=${{ color: 'var(--c-x)' }}>${fmt(hz.x, 2)}</b></span><span>|Γ|=${fmt(Math.hypot(hov.gr, hov.gi), 3)}</span><span>φΓ=${fmt(Math.atan2(hov.gi, hov.gr) * DEG, 1)}°</span>` : html`<span>${onPick ? 'Mută cursorul peste diagramă ca să vezi r, x, |Γ|, φΓ în timp real.' : ''}</span>`}
+    </div>`}
+    <svg ref=${svgRef} className="svgchart" viewBox=${vb.map(f1).join(' ')} role="img" aria-label="Diagrama Smith" onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up} onPointerLeave=${() => setHov(null)} style=${{ cursor: onPick ? 'crosshair' : 'default', touchAction: onPick ? 'none' : 'auto' }}>
+      <${Grid} zoom=${zoom} />
+      ${c && html`<${Overlays} c=${c} ov=${ov} tag=${tag} />`}
+      ${extra.map((e, i) => e.kind === 'line'
+        ? html`<line key=${'e' + i} x1=${f1(e.a.gr * R)} y1=${f1(-e.a.gi * R)} x2=${f1(e.b.gr * R)} y2=${f1(-e.b.gi * R)} style=${{ stroke: e.color, strokeWidth: 2, strokeDasharray: '5 4' }} />`
+        : html`<g key=${'e' + i}><circle cx=${f1(e.gr * R)} cy=${f1(-e.gi * R)} r="6" style=${{ fill: e.color, stroke: 'var(--panel)', strokeWidth: 2 }} /><text className="tb" x=${f1(e.gr * R + 10)} y=${f1(-e.gi * R - 10)} style=${{ fill: e.color }}>${e.label}</text></g>`)}
+      ${c && showMain && html`<g>
+        <circle cx=${f1(gp.x)} cy=${f1(gp.y)} r="11" style=${{ fill: 'none', stroke: 'var(--pt)', strokeWidth: 1.3, opacity: 0.6 }} />
+        <circle cx=${f1(gp.x)} cy=${f1(gp.y)} r="5.5" style=${{ fill: 'var(--pt)', stroke: 'var(--panel)', strokeWidth: 2 }} />
+        <text className="tb" x=${f1(gp.x + 13)} y=${f1(gp.y - 11)} style=${{ fill: 'var(--pt)' }}>${label}</text>
+      </g>`}
+    </svg>
+  </div>`;
+}
+
+/* =============== Riglele radiale =============== */
+function Rulers({ c, onSet }) {
+  const W = 680, X0 = 24;
+  const ref = useRef(null);
+  const drag = useRef(false);
+  const mag = c ? Math.min(c.mag, 1) : 0;
+  const xs = (p) => X0 + p * W;
+  const swrT = [1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.8, 2, 2.5, 3, 4, 5, 10, 20, 50];
+  const rlT = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 14, 20, 30];
+  const gT = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
+  const rows = [
+    { y: 0, name: 'SWR  σ', val: c ? fmt(c.sigma, 2) : '—', ticks: swrT.map((s) => [(s - 1) / (s + 1), String(s)]) },
+    { y: 58, name: 'RETURN LOSS [dB]', val: c ? fmt(c.RL, 2) : '—', ticks: rlT.map((d) => [Math.pow(10, -d / 20), String(d)]) },
+    { y: 116, name: 'RFL. COEFF |Γ|', val: c ? fmt(c.mag, 3) : '—', ticks: gT.map((g) => [g, String(g)]) },
+  ];
+  const setFrom = (e) => {
+    const s = ref.current; if (!s || !onSet) return;
+    const m = s.getScreenCTM(); if (!m) return;
+    const p = s.createSVGPoint(); p.x = e.clientX; p.y = e.clientY;
+    const q = p.matrixTransform(m.inverse());
+    onSet(Math.max(0, Math.min(0.995, (q.x - X0) / W)));
+  };
+  return html`<svg ref=${ref} viewBox="0 0 728 178" className="svgchart" role="img" aria-label="Rigle radiale: SWR, Return Loss, coeficient de reflexie"
+    style=${{ cursor: onSet ? 'ew-resize' : 'default', touchAction: onSet ? 'none' : 'auto', maxHeight: 'none' }}
+    onPointerDown=${(e) => { if (!onSet) return; try { ref.current.setPointerCapture(e.pointerId); } catch (_) {} drag.current = true; setFrom(e); }}
+    onPointerMove=${(e) => { if (drag.current) setFrom(e); }} onPointerUp=${() => { drag.current = false; }} onPointerCancel=${() => { drag.current = false; }}>
+    ${rows.map((r, i) => html`<g key=${i}>
+      <text className="ruler-h" x=${X0} y=${r.y + 11}>${r.name}</text>
+      <text className="ruler-h" x=${X0 + W} y=${r.y + 11} textAnchor="end" style=${{ fill: 'var(--c-sigma)' }}>${r.val}</text>
+      <line x1=${X0} x2=${X0 + W} y1=${r.y + 24} y2=${r.y + 24} style=${{ stroke: 'var(--gridStrong)', strokeWidth: 1.4 }} />
+      ${r.ticks.map(([p, t]) => html`<g key=${t}><line x1=${f1(xs(p))} x2=${f1(xs(p))} y1=${r.y + 24} y2=${r.y + 33} style=${{ stroke: 'var(--gridStrong)' }} /><text className="ruler-t" x=${f1(xs(p))} y=${r.y + 45} textAnchor="middle">${t}</text></g>`)}
+    </g>`)}
+    <text className="ruler-t" x=${X0} y="174" textAnchor="start">centru (Γ = 0)</text>
+    <text className="ruler-t" x=${X0 + W} y="174" textAnchor="end">margine (|Γ| = 1)</text>
+    ${c && html`<g><line x1=${f1(xs(mag))} x2=${f1(xs(mag))} y1="2" y2="166" style=${{ stroke: 'var(--c-sigma)', strokeWidth: 2 }} />
+      <polygon points=${`${f1(xs(mag) - 5)},0 ${f1(xs(mag) + 5)},0 ${f1(xs(mag))},8`} style=${{ fill: 'var(--c-sigma)' }} /></g>`}
+  </svg>`;
+}
+/* =============== Componente de interfață =============== */
+const Tip = ({ tip, children }) => React.createElement('span', { 'data-tip': tip, tabIndex: 0 }, ...React.Children.toArray(children));
+const Field = ({ id, label, tip, value, onChange, unit, type = 'text', placeholder }) => html`<div>
+  <label htmlFor=${id} className="h-label" style=${{ display: 'block', marginBottom: 3 }}>${tip ? html`<${Tip} tip=${tip}>${label}<//>` : label}${unit ? html`<span style=${{ textTransform: 'none', letterSpacing: 0, fontWeight: 400, marginLeft: 4 }}>[${unit}]</span>` : ''}</label>
+  <input id=${id} className="inp" inputMode="decimal" type=${type} value=${value} placeholder=${placeholder || ''} onChange=${(e) => onChange(e.target.value)} />
+</div>`;
+
+const OV_DEFS = [
+  { k: 'rx', name: 'Cercul r și arcul x', col: 'var(--c-r)', tip: 'Cercul de rezistență constantă (albastru) și arcul de reactanță constantă (portocaliu) care se intersectează în zs.' },
+  { k: 'sigma', name: 'Cercul σ = const.', col: 'var(--c-sigma)', tip: 'Cerc cu centrul în centrul diagramei (z = 1) care trece prin zs. Intersecția din dreapta cu axa reală dă σ.' },
+  { k: 'ray', name: 'Raza spre scări', col: 'var(--c-ray)', tip: 'Dreapta din centru prin zs până la inelele exterioare: φΓ, WTG, WTL.' },
+  { k: 'rot', name: 'Rotația l/λ', col: 'var(--c-rot)', tip: 'Arc pe cercul σ, în sens orar (spre generator), cu 720°·l/λ. Se vede doar dacă ai introdus l și λ.' },
+  { k: 'dmm', name: 'dmin și dmax', col: 'var(--c-dmax)', tip: 'Arcele de la sarcină, în sens orar, până la Umax (axa din dreapta) și Umin (axa din stânga).' },
+  { k: 'quarter', name: 'Transformator λ/4', col: 'var(--c-q)', tip: "Punctele M (z'M = σ) și N (z'N = 1/σ) unde impedanța liniei este reală." },
+];
+const STEP_OV = { 1: {}, 2: { rx: true }, 3: { rx: true, sigma: true }, 4: { sigma: true, ray: true }, 5: { sigma: true, ray: true, rot: true, dmm: true } };
+const STEP_NAMES = ['Normarea', 'Intersecția r ∩ x', 'Cercul σ și |Γ|', 'Scările WTG/WTL', 'Rotația cu l/λ'];
+
+function stepContent(step, c, sim) {
+  const lam = c.lambda;
+  const sub = (a, b) => html`${a}<sub>${b}</sub>`;
+  if (step === 1) return html`<div>
+    <p>Împarte impedanța sarcinii la impedanța caracteristică a liniei:</p>
+    <p className="mono" style=${{ margin: '6px 0' }}>z<sub>s</sub> = Z<sub>s</sub> / Z<sub>c</sub> = (${cx(sim.Rs, sim.Xs, 2)}) / ${fmt(sim.Zc, 2)} = <b>${cx(c.r, c.x)}</b></p>
+    <p>${c.x > 0 ? 'Reactanța normată x este pozitivă, deci sarcina e inductivă și punctul se află în jumătatea de SUS a diagramei.' : c.x < 0 ? 'Reactanța normată x este negativă, deci sarcina e capacitivă și punctul se află în jumătatea de JOS a diagramei.' : 'x = 0: sarcină pur rezistivă, punctul se află pe axa orizontală.'} Rezistența normată este r = ${fmt(c.r, 3)}.</p>
+  </div>`;
+  if (step === 2) return html`<div>
+    <p>Caută pe diagramă <b style=${{ color: 'var(--c-r)' }}>cercul r = ${fmt(c.r, 2)}</b> (o valoare pe axa orizontală, cercul trece prin punctul din dreapta) și <b style=${{ color: 'var(--c-x)' }}>arcul x = ${c.x >= 0 ? '+' : '−'}${fmt(Math.abs(c.x), 2)}</b> (valorile sunt scrise pe marginea cercului, ${c.x >= 0 ? 'sus pentru inductiv' : 'jos pentru capacitiv'}).</p>
+    <p>Impedanța normată zs este exact în punctul în care cele două curbe se intersectează. Dacă r sau x nu au curba desenată, interpolezi între două curbe vecine.</p>
+  </div>`;
+  if (step === 3) return html`<div>
+    <p>Fă un cerc cu centrul în centrul diagramei (z = 1, Γ = 0) care trece prin zs: este cercul <b style=${{ color: 'var(--c-sigma)' }}>σ = const.</b>, de rază |Γ| = <span className="mono">${fmt(c.mag, 4)}</span>.</p>
+    <p>În dreapta, cercul taie axa reală (r ≥ 1) în <span className="mono">z = σ = ${fmt(c.sigma, 3)}</span>; în stânga în <span className="mono">1/σ = ${fmt(1 / c.sigma, 4)}</span>. Raza |Γ| se măsoară pe rigla de jos (RFL. COEFF), unde se citesc și return loss <span className="mono">${fmt(c.RL, 2)} dB</span> și SWR.</p>
+  </div>`;
+  if (step === 4) return html`<div>
+    <p>Trage dreapta din centru prin zs până la inelele exterioare (<b style=${{ color: 'var(--c-ray)' }}>raza</b>) și citește în punctele marcate:</p>
+    <ul style=${{ margin: '4px 0 0 0', paddingLeft: 18, listStyle: 'disc' }}>
+      <li><b style=${{ color: 'var(--c-ang)' }}>Inelul unghiului</b>: φΓ = <span className="mono">${fmt(c.phi, 2)}°</span></li>
+      <li><b style=${{ color: 'var(--c-wtg)' }}>WTG</b> (spre generator, sens orar): <span className="mono">(180° − φΓ)/720° = ${fmt(c.pWTG, 4)} λ</span></li>
+      <li><b style=${{ color: 'var(--c-wtl)' }}>WTL</b> (spre sarcină, sens antiorar): <span className="mono">0.5 − poz<sub>WTG</sub> = ${fmt(c.pWTL, 4)} λ</span></li>
+    </ul>
+  </div>`;
+  const dtxt = (d) => `${fmt(d, 4)} λ` + (lam ? ` = ${fmt(d * lam, 3)} cm` : '');
+  return html`<div>
+    ${c.ratio !== null ? html`<${React.Fragment}><p>Rotește zs pe cercul σ, <b>în sens orar</b> (spre generator), cu l/λ = <span className="mono">${fmt(c.ratio, 4)}</span> (adică ${fmt(720 * c.ratio, 1)}°):</p>
+      <p className="mono" style=${{ margin: '4px 0' }}>poz(z<sub>in</sub>) = (${fmt(c.pWTG, 4)} + ${fmt(c.ratio, 4)}) mod 0.5 = <b>${fmt(c.pIn, 4)}</b></p>
+      <p>Citești z<sub>in</sub> = <span className="mono">${cx(c.zin.r, c.zin.x)}</span>, deci Z<sub>in</sub> = <span className="mono">${cx(c.zin.r * sim.Zc, c.zin.x * sim.Zc, 2, ' Ω')}</span>.</p><//>`
+      : html`<p>Pentru Z<sub>in</sub> completează lungimea liniei l și lungimea de undă λ (sau f și ε<sub>r</sub>) în panoul de intrare.</p>`}
+    <p style=${{ marginTop: 6 }}>Spre generator, primul maxim de tensiune este la <b style=${{ color: 'var(--c-dmax)' }}>d<sub>max</sub></b> = <span className="mono">${dtxt(c.dmaxL)}</span> (axa din dreapta, poz 0.25), iar primul minim la <b style=${{ color: 'var(--c-dmin)' }}>d<sub>min</sub></b> = <span className="mono">${dtxt(c.dminL)}</span> (axa din stânga, poz 0.5).</p>
+  </div>`;
+}
+
+function Explorer({ inp, setInp, sim, c, ov, setOv, guided, setGuided, step, setStep, zoom, setZoom }) {
+  const eff = guided ? STEP_OV[step] : ov;
+  const set = (k) => (v) => setInp({ ...inp, [k]: v });
+  const onPick = (gr, gi) => {
+    const z = gToZ(gr, gi);
+    setInp({ ...inp, Rs: raw(Math.max(0, z.r) * sim.Zc, 2), Xs: raw(z.x * sim.Zc, 2) });
+  };
+  const onRuler = (m) => {
+    const ph = c.phi / DEG;
+    onPick(m * Math.cos(ph), m * Math.sin(ph));
+  };
+  const lam = c.lambda;
+  const rows = [
+    ['Zs', 'Impedanța sarcinii', cx(sim.Rs, sim.Xs, 2, ' Ω')],
+    ['zs', 'Impedanța normată Zs / Zc', cx(c.r, c.x)],
+    ['Γ', 'Coeficientul de reflexie, formă rectangulară', cx(c.g.gr, c.g.gi)],
+    ['|Γ|', 'Modulul coeficientului de reflexie (0 în centru, 1 la margine)', fmt(c.mag, 4)],
+    ['φΓ', 'Unghiul coeficientului de reflexie, citit pe inelul exterior', fmt(c.phi, 2) + '°'],
+    ['σ (SWR)', 'Raportul de undă staționară = (1+|Γ|)/(1−|Γ|)', fmt(c.sigma, 3)],
+    ['RL', 'Return loss = −20·log10|Γ|', fmt(c.RL, 2) + ' dB'],
+    ['poz WTG', 'Poziția pe scara WTG: ((180° − φΓ)/720°) mod 0.5', fmt(c.pWTG, 4) + ' λ'],
+    ['poz WTL', 'Poziția pe scara WTL: (0.5 − poz WTG) mod 0.5', fmt(c.pWTL, 4) + ' λ'],
+    ['dmin', 'Distanța de la sarcină până la primul minim de tensiune', fmt(c.dminL, 4) + ' λ' + (lam ? ' = ' + fmt(c.dminL * lam, 3) + ' cm' : '')],
+    ['dmax', 'Distanța de la sarcină până la primul maxim de tensiune', fmt(c.dmaxL, 4) + ' λ' + (lam ? ' = ' + fmt(c.dmaxL * lam, 3) + ' cm' : '')],
+    ['Zin', 'Impedanța văzută la intrarea liniei de lungime l', c.zin ? cx(c.zin.r * sim.Zc, c.zin.x * sim.Zc, 2, ' Ω') : '—'],
+    ['zin', 'Impedanța de intrare normată', c.zin ? cx(c.zin.r, c.zin.x) : '—'],
+    ['Γin', 'Coeficientul de reflexie la intrare: același modul, unghi φΓ − 720°·l/λ', c.gin ? fmt(c.mag, 3) + '∠' + fmt(c.phin, 1) + '°' : '—'],
+    ['poz zin', 'poz(zin) = (poz(zs) + l/λ) mod 0.5', c.pIn !== null ? fmt(c.pIn, 4) + ' λ' : '—'],
+  ];
+  const stepBar = html`<div className="card" style=${{ padding: 14 }}>
+    <div style=${{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+      <span className="h-label">Ghid pas cu pas</span>
+      <div style=${{ display: 'flex', gap: 6 }}>
+        <button className="chip" aria-pressed=${guided} onClick=${() => setGuided(true)}>Ghidat</button>
+        <button className="chip" aria-pressed=${!guided} onClick=${() => setGuided(false)}>Liber (straturi manuale)</button>
+      </div>
+    </div>
+    <div style=${{ display: 'grid', gap: 6, gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))' }}>
+      ${STEP_NAMES.map((n, i) => html`<button key=${i} className="step" aria-current=${guided && step === i + 1 ? 'step' : undefined} onClick=${() => { setGuided(true); setStep(i + 1); }}><b>${i + 1}</b><span>${n}</span></button>`)}
+    </div>
+    ${guided && html`<div style=${{ marginTop: 12, borderTop: '1px solid var(--line)', paddingTop: 10 }}>
+      <div style=${{ fontWeight: 600, marginBottom: 4 }}>Pasul ${step}: ${STEP_NAMES[step - 1]}</div>
+      ${stepContent(step, c, sim)}
+      <div style=${{ display: 'flex', gap: 8, marginTop: 10 }}>
+        <button className="btn" disabled=${step === 1} onClick=${() => setStep(step - 1)}>← Înapoi</button>
+        <button className="btn btn-primary" disabled=${step === 5} onClick=${() => setStep(step + 1)}>Următorul pas →</button>
+      </div>
+    </div>`}
+    ${!guided && html`<p style=${{ marginTop: 10, color: 'var(--muted)' }}>Mod liber: alege din panoul din dreapta straturile care să apară pe diagramă.</p>`}
+  </div>`;
+
+  return html`<div style=${{ display: 'grid', gap: 16 }} className="lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+    <div style=${{ display: 'grid', gap: 14, minWidth: 0, alignContent: 'start' }}>
+      ${stepBar}
+      <div className="card" style=${{ padding: 10 }}>
+        <div style=${{ display: 'flex', gap: 6, justifyContent: 'space-between', flexWrap: 'wrap', alignItems: 'center', marginBottom: 4 }}>
+          <span className="h-label"><${Tip} tip="Trage punctul zs cu mouse-ul sau degetul. Valorile din dreapta se actualizează live.">Trage punctul zs pe diagramă<//></span>
+          <span style=${{ display: 'flex', gap: 6 }}>
+            ${[1, 2, 3].map((z) => html`<button key=${z} className="chip" aria-pressed=${zoom === z} onClick=${() => setZoom(z)}>${z}×</button>`)}
+          </span>
+        </div>
+        <${SmithChart} calc=${c} ov=${eff} onPick=${onPick} zoom=${zoom} tag=${(guided ? 'g' + step : 'f') + '-'} />
+        <div style=${{ display: 'flex', flexWrap: 'wrap', gap: '6px 14px', fontSize: 12, color: 'var(--muted)', marginTop: 6 }}>
+          <span><span className="dot" style=${{ background: 'var(--c-ang)' }}></span> inel unghi φΓ</span>
+          <span><span className="dot" style=${{ background: 'var(--c-wtl)' }}></span> WTL (spre sarcină)</span>
+          <span><span className="dot" style=${{ background: 'var(--c-wtg)' }}></span> WTG (spre generator)</span>
+          <span>+jx (inductiv) sus, −jx (capacitiv) jos</span>
+        </div>
+      </div>
+      <div className="card" style=${{ padding: 12 }}>
+        <div className="h-label" style=${{ marginBottom: 4 }}><${Tip} tip="Rigle radiale: poziția de la centru (0) la margine (1) este |Γ|. Apasă sau trage pe riglă ca să schimbi |Γ| păstrând unghiul.">Rigle radiale (interactive)<//></div>
+        <${Rulers} c=${c} onSet=${onRuler} />
+      </div>
+    </div>
+
+    <div style=${{ display: 'grid', gap: 14, minWidth: 0, alignContent: 'start' }}>
+      <div className="card" style=${{ padding: 14 }}>
+        <div className="h-label" style=${{ marginBottom: 8 }}>Date de intrare</div>
+        <div style=${{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(2,minmax(0,1fr))' }}>
+          <${Field} id="in-zc" label="Zc" unit="Ω" tip="Impedanța caracteristică a liniei" value=${inp.Zc} onChange=${set('Zc')} />
+          <${Field} id="in-l" label="l" unit="cm" tip="Lungimea liniei dintre sarcină și intrare" value=${inp.l} onChange=${set('l')} />
+          <${Field} id="in-rs" label="Rs" unit="Ω" tip="Partea reală a impedanței sarcinii" value=${inp.Rs} onChange=${set('Rs')} />
+          <${Field} id="in-xs" label="Xs" unit="Ω" tip="Partea imaginară (pozitivă = inductiv, negativă = capacitiv)" value=${inp.Xs} onChange=${set('Xs')} />
+        </div>
+        <div style=${{ display: 'flex', gap: 6, margin: '12px 0 8px' }}>
+          <button className="chip" aria-pressed=${inp.mode === 'lambda'} onClick=${() => set('mode')('lambda')}>Dau λ</button>
+          <button className="chip" aria-pressed=${inp.mode === 'freq'} onClick=${() => set('mode')('freq')}>Dau f și εr</button>
+        </div>
+        ${inp.mode === 'lambda'
+          ? html`<${Field} id="in-lam" label="λ" unit="cm" tip="Lungimea de undă pe linie" value=${inp.lambda} onChange=${set('lambda')} />`
+          : html`<div style=${{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(2,minmax(0,1fr))' }}>
+              <${Field} id="in-f" label="f" unit="GHz" tip="Frecvența semnalului" value=${inp.f} onChange=${set('f')} />
+              <${Field} id="in-er" label="εr" tip="Permitivitatea relativă efectivă a mediului din linie" value=${inp.epsr} onChange=${set('epsr')} />
+            </div>
+            <p className="mono" style=${{ marginTop: 6, fontSize: 12, color: 'var(--muted)' }}>λ = c / (f·√εr) = ${lam ? fmt(lam, 3) + ' cm' : '—'}</p>`}
+        ${!sim.ZcOk && html`<p style=${{ color: 'var(--bad)', marginTop: 8 }}>Zc trebuie să fie pozitiv. Se folosește 50 Ω până îl corectezi.</p>`}
+        ${(num(inp.Rs) !== null && num(inp.Rs) < 0) && html`<p style=${{ color: 'var(--bad)', marginTop: 8 }}>Rs negativ nu are sens pentru o sarcină pasivă. Se folosește 0.</p>`}
+      </div>
+
+      <div className="card" style=${{ padding: 14 }}>
+        <div className="h-label" style=${{ marginBottom: 8 }}>Straturi vizuale ${guided ? html`<span style=${{ textTransform: 'none', letterSpacing: 0, fontWeight: 400 }}>(controlate de pasul curent)</span>` : ''}</div>
+        <div style=${{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          ${OV_DEFS.map((o) => html`<button key=${o.k} className="chip" disabled=${guided} aria-pressed=${!!eff[o.k]} title=${o.tip} onClick=${() => setOv({ ...ov, [o.k]: !ov[o.k] })} style=${{ opacity: guided ? 0.75 : 1 }}>
+            <span className="dot" style=${{ background: o.col }}></span>${o.name}</button>`)}
+        </div>
+        ${guided && html`<button className="btn" style=${{ marginTop: 10 }} onClick=${() => setGuided(false)}>Treci în mod liber ca să le controlezi</button>`}
+      </div>
+
+      <div className="card mono" style=${{ padding: 14 }}>
+        <div className="h-label" style=${{ marginBottom: 6, fontFamily: "'IBM Plex Sans',sans-serif" }}>Valori live</div>
+        <table className="vals">
+          <tbody>
+            ${rows.map(([k, tip, v]) => html`<tr key=${k}><td style=${{ whiteSpace: 'nowrap' }}><${Tip} tip=${tip}>${k}<//></td><td>${v}</td></tr>`)}
+          </tbody>
+        </table>
+      </div>
+
+      ${(ov.quarter && !guided) && html`<div className="card" style=${{ padding: 14, borderColor: 'var(--c-q)' }}>
+        <div className="h-label" style=${{ marginBottom: 6 }}>Adaptare cu transformator λ/4</div>
+        <p style=${{ marginBottom: 8 }}>Pe linie există puncte în care impedanța este reală. Un transformator λ/4 cu <span className="mono">Z'c = √(Zc · Zlinie)</span> pus acolo adaptează sarcina.</p>
+        <table className="vals mono"><tbody>
+          <tr><td>M (Umax)</td><td>${"z'M = σ = " + fmt(c.sigma, 3)}</td></tr>
+          <tr><td>dM</td><td>${fmt(c.dmaxL, 4)} λ${lam ? ' = ' + fmt(c.dmaxL * lam, 3) + ' cm' : ''}</td></tr>
+          <tr><td>Z'c,M = Zc·√z'M</td><td><b>${fmt(sim.Zc * Math.sqrt(c.sigma), 2)} Ω</b></td></tr>
+          <tr><td>N (Umin)</td><td>${"z'N = 1/σ = " + fmt(1 / c.sigma, 4)}</td></tr>
+          <tr><td>dN</td><td>${fmt(c.dminL, 4)} λ${lam ? ' = ' + fmt(c.dminL * lam, 3) + ' cm' : ''}</td></tr>
+          <tr><td>Z'c,N = Zc·√z'N</td><td><b>${fmt(sim.Zc * Math.sqrt(1 / c.sigma), 2)} Ω</b></td></tr>
+        </tbody></table>
+      </div>`}
+    </div>
+  </div>`;
+}
+
+/* =============== Manager exerciții (CRUD + localStorage) =============== */
+const LS_KEY = 'smith-exercitii-v1';
+const DEFAULT_EX = [
+  { id: 'ex1', title: 'Sarcină capacitivă', Zc: 50, Rs: 20, Xs: -53, mode: 'freq', f: 1, epsr: 1, lambda: null, l: null, quarter: false, builtin: true,
+    notes: 'Se cer: zs, |Γ|, σ, φΓ și poziția pe WTG. Observă că x < 0 pune punctul în jumătatea de jos. Cu f = 1 GHz și εr = 1 rezultă λ ≈ 30 cm.' },
+  { id: 'ex2', title: 'Calcul Zin și Γ', Zc: 50, Rs: 150, Xs: 50, mode: 'lambda', f: null, epsr: 1, lambda: 10, l: 3, quarter: false, builtin: true,
+    notes: 'Se cer: zs, Γ, σ și Zin pentru l = 3 cm, adică l/λ = 0.3. Rotește zs în sens orar cu 0.3 λ pe cercul σ (216°).' },
+  { id: 'ex3', title: 'Putere și σ', Zc: 100, Rs: 50, Xs: 150, mode: 'lambda', f: null, epsr: 1, lambda: null, l: null, quarter: false, builtin: true,
+    notes: 'Se cer: σ și |Γ|. Pentru puterea incidentă Pi: puterea reflectată este |Γ|²·Pi, iar cea absorbită de sarcină este Pi·(1 − |Γ|²).' },
+  { id: 'ex4', title: 'Adaptare cu transformator λ/4', Zc: 75, Rs: 25, Xs: 100, mode: 'lambda', f: null, epsr: 1, lambda: 50, l: null, quarter: true, builtin: true,
+    notes: "Se cer: pozițiile M (Umax) și N (Umin), distanțele dM, dN față de sarcină și Z'c,M = Zc·√σ, respectiv Z'c,N = Zc/√σ." },
+];
+const loadEx = () => {
+  try { const s = window.localStorage.getItem(LS_KEY); if (s) { const a = JSON.parse(s); if (Array.isArray(a)) return a; } } catch (_) {}
+  return DEFAULT_EX;
+};
+const saveEx = (a) => { try { window.localStorage.setItem(LS_KEY, JSON.stringify(a)); } catch (_) {} };
+const EMPTY = { id: null, title: '', Zc: '50', Rs: '', Xs: '', mode: 'lambda', f: '', epsr: '1', lambda: '', l: '', notes: '', quarter: false };
+const toForm = (e) => ({ id: e.id, title: e.title, Zc: String(e.Zc), Rs: String(e.Rs), Xs: String(e.Xs), mode: e.mode, f: e.f == null ? '' : String(e.f), epsr: e.epsr == null ? '1' : String(e.epsr), lambda: e.lambda == null ? '' : String(e.lambda), l: e.l == null ? '' : String(e.l), notes: e.notes || '', quarter: !!e.quarter });
+const exSummary = (e) => {
+  const p = [`Zc=${e.Zc} Ω`, `Zs=${cx(e.Rs, e.Xs, 2, ' Ω')}`];
+  if (e.mode === 'freq' && e.f) p.push(`f=${e.f} GHz` + (e.epsr && e.epsr !== 1 ? `, εr=${e.epsr}` : ''));
+  if (e.mode === 'lambda' && e.lambda) p.push(`λ=${e.lambda} cm`);
+  if (e.l != null) p.push(`l=${e.l} cm`);
+  return p.join(' · ');
+};
+
+function Manager({ exs, setExs, onLoad }) {
+  const [q, setQ] = useState('');
+  const [form, setForm] = useState(EMPTY);
+  const [errs, setErrs] = useState([]);
+  const [confirm, setConfirm] = useState(null);
+  const [flash, setFlash] = useState('');
+  const fset = (k) => (v) => setForm({ ...form, [k]: v });
+  const list = exs.filter((e) => (e.title + ' ' + (e.notes || '')).toLowerCase().includes(q.toLowerCase()));
+  const save = () => {
+    const er = [];
+    const Zc = num(form.Zc), Rs = num(form.Rs), Xs = num(form.Xs), f = num(form.f), eps = num(form.epsr), lam = num(form.lambda), l = num(form.l);
+    if (!form.title.trim()) er.push('Titlul este obligatoriu.');
+    if (!(Zc > 0)) er.push('Zc trebuie să fie un număr pozitiv.');
+    if (Rs === null || Rs < 0) er.push('Rs trebuie să fie un număr ≥ 0.');
+    if (Xs === null) er.push('Xs trebuie să fie un număr (poate fi negativ).');
+    if (form.mode === 'freq' && !(f > 0)) er.push('Dacă alegi f și εr, f trebuie să fie pozitivă.');
+    if (form.mode === 'freq' && form.epsr !== '' && !(eps > 0)) er.push('εr trebuie să fie pozitiv.');
+    if (form.mode === 'lambda' && form.lambda !== '' && !(lam > 0)) er.push('λ trebuie să fie pozitiv.');
+    setErrs(er);
+    if (er.length) return;
+    const item = { id: form.id || 'u' + Date.now(), title: form.title.trim(), Zc, Rs, Xs, mode: form.mode, f: form.mode === 'freq' ? f : null, epsr: eps || 1, lambda: form.mode === 'lambda' ? lam : null, l, notes: form.notes.trim(), quarter: form.quarter, builtin: false };
+    const next = form.id && exs.some((e) => e.id === form.id) ? exs.map((e) => (e.id === form.id ? { ...item, builtin: e.builtin } : e)) : [item, ...exs];
+    setExs(next); saveEx(next);
+    setFlash(form.id ? 'Exercițiu actualizat.' : 'Exercițiu adăugat.');
+    setForm(EMPTY);
+  };
+  const del = (id) => { const next = exs.filter((e) => e.id !== id); setExs(next); saveEx(next); setConfirm(null); if (form.id === id) setForm(EMPTY); setFlash('Exercițiu șters.'); };
+  const reset = () => { setExs(DEFAULT_EX); saveEx(DEFAULT_EX); setConfirm(null); setForm(EMPTY); setFlash('Lista a fost resetată la exemplele implicite.'); };
+  return html`<div style=${{ display: 'grid', gap: 16 }} className="lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+    <div style=${{ minWidth: 0, display: 'grid', gap: 12, alignContent: 'start' }}>
+      <div className="card" style=${{ padding: 12, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'end' }}>
+        <div style=${{ flex: '1 1 200px' }}><${Field} id="ex-q" label="Caută în exerciții" value=${q} onChange=${setQ} placeholder="titlu sau notițe" /></div>
+        ${confirm === 'reset'
+          ? html`<button className="btn btn-danger" onClick=${reset}>Confirmă resetarea</button><button className="btn" onClick=${() => setConfirm(null)}>Anulează</button>`
+          : html`<button className="btn" onClick=${() => setConfirm('reset')}>Resetează la exemplele implicite</button>`}
+      </div>
+      <div aria-live="polite" style=${{ minHeight: 18, fontSize: 13, color: 'var(--accent)' }}>${flash}</div>
+      ${list.length === 0 && html`<div className="card" style=${{ padding: 16, color: 'var(--muted)' }}>Niciun exercițiu nu se potrivește. Adaugă unul din formular sau resetează lista.</div>`}
+      ${list.map((e) => html`<div key=${e.id} className="card" style=${{ padding: 14 }}>
+        <div style=${{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+          <div style=${{ fontWeight: 600 }}>${e.title}</div>
+          ${e.builtin && html`<span className="chip" style=${{ cursor: 'default' }}>exemplu de examen</span>`}
+        </div>
+        <div className="mono" style=${{ fontSize: 12.5, color: 'var(--c-r)', margin: '4px 0' }}>${exSummary(e)}</div>
+        ${e.notes && html`<p style=${{ color: 'var(--muted)', margin: '4px 0 10px' }}>${e.notes}</p>`}
+        <div style=${{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <button className="btn btn-primary" onClick=${() => onLoad(e)}>Încarcă în simulator</button>
+          <button className="btn" onClick=${() => { setForm(toForm(e)); setErrs([]); setFlash(''); }}>Editează</button>
+          ${confirm === e.id
+            ? html`<button className="btn btn-danger" onClick=${() => del(e.id)}>Confirmă ștergerea</button><button className="btn" onClick=${() => setConfirm(null)}>Anulează</button>`
+            : html`<button className="btn btn-danger" onClick=${() => setConfirm(e.id)}>Șterge</button>`}
+        </div>
+      </div>`)}
+    </div>
+    <div className="card" style=${{ padding: 14, alignSelf: 'start', minWidth: 0 }}>
+      <div style=${{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+        <div className="h-label">${form.id ? 'Editează exercițiul' : 'Exercițiu nou'}</div>
+        ${form.id && html`<button className="btn" onClick=${() => { setForm(EMPTY); setErrs([]); }}>Renunță</button>`}
+      </div>
+      <div style=${{ display: 'grid', gap: 10 }}>
+        <${Field} id="f-title" label="Titlu" value=${form.title} onChange=${fset('title')} placeholder="ex. Seminar 3, problema 2" />
+        <div style=${{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(3,minmax(0,1fr))' }}>
+          <${Field} id="f-zc" label="Zc" unit="Ω" value=${form.Zc} onChange=${fset('Zc')} />
+          <${Field} id="f-rs" label="Rs" unit="Ω" value=${form.Rs} onChange=${fset('Rs')} />
+          <${Field} id="f-xs" label="Xs" unit="Ω" value=${form.Xs} onChange=${fset('Xs')} />
+        </div>
+        <div style=${{ display: 'flex', gap: 6 }}>
+          <button className="chip" aria-pressed=${form.mode === 'lambda'} onClick=${() => fset('mode')('lambda')}>Dau λ</button>
+          <button className="chip" aria-pressed=${form.mode === 'freq'} onClick=${() => fset('mode')('freq')}>Dau f și εr</button>
+        </div>
+        <div style=${{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(3,minmax(0,1fr))' }}>
+          ${form.mode === 'lambda'
+            ? html`<${Field} id="f-lam" label="λ" unit="cm" value=${form.lambda} onChange=${fset('lambda')} />`
+            : html`<${Field} id="f-f" label="f" unit="GHz" value=${form.f} onChange=${fset('f')} /><${Field} id="f-er" label="εr" value=${form.epsr} onChange=${fset('epsr')} />`}
+          <${Field} id="f-l" label="l" unit="cm" value=${form.l} onChange=${fset('l')} />
+        </div>
+        <div>
+          <label htmlFor="f-notes" className="h-label" style=${{ display: 'block', marginBottom: 3 }}>Notițe personale</label>
+          <textarea id="f-notes" className="inp" rows="3" value=${form.notes} onChange=${(e) => fset('notes')(e.target.value)} placeholder="ce se cere, rezultate din curs, greșeli de evitat"></textarea>
+        </div>
+        <label style=${{ display: 'flex', gap: 8, alignItems: 'center' }}><input id="f-q" type="checkbox" checked=${form.quarter} onChange=${(e) => fset('quarter')(e.target.checked)} /> Exercițiu cu transformator λ/4 (deschide stratul M/N)</label>
+        ${errs.length > 0 && html`<ul role="alert" style=${{ color: 'var(--bad)', paddingLeft: 18, listStyle: 'disc' }}>${errs.map((m, i) => html`<li key=${i}>${m}</li>`)}</ul>`}
+        <div style=${{ display: 'flex', gap: 8 }}>
+          <button className="btn btn-primary" onClick=${save}>${form.id ? 'Salvează modificările' : 'Adaugă exercițiul'}</button>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+/* =============== Quiz =============== */
+const QR = [0.2, 0.3, 0.4, 0.5, 0.6, 0.8, 1, 1.2, 1.5, 2, 3, 4, 5];
+const QX = [-5, -3, -2, -1.5, -1, -0.6, -0.4, -0.2, 0, 0.2, 0.4, 0.6, 1, 1.5, 2, 3, 5];
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const genItem = () => {
+  for (let i = 0; i < 50; i++) {
+    const it = { r: pick(QR), x: pick(QX), Zc: pick([50, 75, 100]) };
+    if (Math.hypot(zToG(it.r, it.x).gr, zToG(it.r, it.x).gi) <= 0.9) return it;
+  }
+  return { r: 1, x: 1, Zc: 50 };
+};
+const READ = {
+  r: { name: 'r (rezistența normată)', get: (t) => t.r, tol: (v) => Math.max(0.05, 0.05 * v), d: 2, unit: '', where: 'Urmărești cercul de rezistență care trece prin P până la axa orizontală și citești valoarea acolo (în stânga cercului).' },
+  x: { name: 'x (reactanța normată, cu semn)', get: (t) => t.x, tol: (v) => Math.max(0.08, 0.06 * Math.abs(v)), d: 2, unit: '', where: 'Urmărești arcul de reactanță care trece prin P până la marginea cercului unitate, unde este scrisă valoarea. Sus e pozitiv, jos negativ.' },
+  sigma: { name: 'σ (SWR)', get: (t) => t.sigma, tol: (v) => Math.max(0.1, 0.06 * v), d: 2, unit: '', where: 'Cercul cu centrul în centrul diagramei, prin P, taie axa reală din dreapta în punctul z = σ.' },
+  mag: { name: '|Γ| (modulul coeficientului de reflexie)', get: (t) => t.mag, tol: () => 0.03, d: 3, unit: '', where: 'Măsori distanța centru–P și o compari cu raza diagramei (1) pe rigla RFL. COEFF.' },
+  phi: { name: 'φΓ (unghiul coeficientului de reflexie)', get: (t) => t.phi, tol: () => 4, circ: 360, d: 1, unit: '°', where: 'Prelungești raza din centru prin P până la inelul exterior și citești unghiul.' },
+  pwtg: { name: 'poz WTG (în λ)', get: (t) => t.pWTG, tol: () => 0.01, circ: 0.5, d: 3, unit: ' λ', where: 'Prelungești raza din centru prin P până la scara WTG (sens orar, 0.0 în stânga, 0.25 în dreapta).' },
+};
+const pickAsk = (t) => pick(Object.keys(READ).filter((k) => !(k === 'sigma' && t.sigma > 20)));
+const diff = (a, b, circ) => { let d = Math.abs(a - b); if (circ) d = Math.abs(mod(a - b + circ / 2, circ) - circ / 2); return d; };
+
+function Quiz() {
+  const [kind, setKind] = useState('click');
+  const [item, setItem] = useState(() => genItem());
+  const t = useMemo(() => calc({ Zc: 1, Rs: item.r, Xs: item.x, lambda: null, l: null }), [item]);
+  const [ask, setAsk] = useState(() => 'r');
+  const [res, setRes] = useState(null);
+  const [val, setVal] = useState('');
+  const [hint, setHint] = useState(false);
+  const [score, setScore] = useState({ ok: 0, total: 0, streak: 0 });
+  const next = () => { const it = genItem(); const tt = calc({ Zc: 1, Rs: it.r, Xs: it.x, lambda: null, l: null }); setItem(it); setAsk(pickAsk(tt)); setRes(null); setVal(''); setHint(false); };
+  const record = (ok) => setScore((s) => ({ ok: s.ok + (ok ? 1 : 0), total: s.total + 1, streak: ok ? s.streak + 1 : 0 }));
+  const onPick = (gr, gi) => {
+    if (kind !== 'click' || res) return;
+    const z = gToZ(gr, gi);
+    const g = zToG(item.r, item.x);
+    const err = Math.hypot(gr - g.gr, gi - g.gi);
+    const ok = err <= 0.05;
+    setRes({ gr, gi, rHat: z.r, xHat: z.x, err, ok, grade: err <= 0.025 ? 'Excelent' : ok ? 'Acceptabil pentru citire grafică' : 'În afara toleranței' });
+    record(ok);
+  };
+  const check = () => {
+    if (res) return;
+    const v = num(val); if (v === null) return;
+    const def = READ[ask]; const cor = def.get(t); const tol = def.tol(cor);
+    const err = diff(v, cor, def.circ);
+    const ok = err <= tol;
+    setRes({ v, cor, tol, err, ok });
+    record(ok);
+  };
+  const click = kind === 'click';
+  const target = click ? (res ? t : null) : t;
+  const ovq = click ? (res ? { rx: true } : {}) : (res || hint ? { rx: true, sigma: true, ray: true } : {});
+  const extra = click && res ? [{ kind: 'line', a: { gr: res.gr, gi: res.gi }, b: zToG(item.r, item.x), color: 'var(--bad)' }, { kind: 'dot', gr: res.gr, gi: res.gi, color: 'var(--c-r)', label: 'tu' }] : [];
+  const def = READ[ask];
+  const verdict = res && html`<div role="status" style=${{ borderRadius: 8, padding: '10px 12px', border: '1px solid ' + (res.ok ? 'var(--ok)' : 'var(--bad)'), background: 'var(--soft)' }}>
+    ${click ? html`<div>
+      <b style=${{ color: res.ok ? 'var(--ok)' : 'var(--bad)' }}>${res.ok ? '✓ ' : '✗ '}${res.grade}</b>
+      <div className="mono" style=${{ marginTop: 4 }}>
+        <div>punctul tău: r = ${fmt(res.rHat, 2)}, x = ${fmt(res.xHat, 2)}</div>
+        <div>punctul corect: r = ${fmt(item.r, 2)}, x = ${fmt(item.x, 2)}</div>
+        <div>eroare: |ΔΓ| = ${fmt(res.err, 3)} (toleranță 0.05)</div>
+      </div></div>`
+      : html`<div>
+      <b style=${{ color: res.ok ? 'var(--ok)' : 'var(--bad)' }}>${res.ok ? '✓ Corect' : '✗ Nu e în toleranță'}</b>
+      <div className="mono" style=${{ marginTop: 4 }}>
+        <div>răspunsul tău: ${fmt(res.v, def.d)}${def.unit}</div>
+        <div>valoarea exactă: ${fmt(res.cor, def.d)}${def.unit} (toleranță ±${fmt(res.tol, def.d)}${def.unit})</div>
+      </div>
+      <p style=${{ marginTop: 6 }}>${def.where}</p></div>`}
+  </div>`;
+  return html`<div style=${{ display: 'grid', gap: 16 }} className="lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+    <div className="card" style=${{ padding: 10, minWidth: 0 }}>
+      <${SmithChart} calc=${target} showMain=${!click || !!res} ov=${ovq} extra=${extra} onPick=${click && !res ? onPick : null} dragMode="click" label=${click ? 'zs corect' : 'P'} tag=${'q' + score.total + '-'} hover=${!click} />
+    </div>
+    <div style=${{ display: 'grid', gap: 14, alignContent: 'start', minWidth: 0 }}>
+      <div className="card" style=${{ padding: 14 }}>
+        <div style=${{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
+          <button className="chip" aria-pressed=${click} onClick=${() => { setKind('click'); next(); }}>Dă click pe diagramă</button>
+          <button className="chip" aria-pressed=${!click} onClick=${() => { setKind('read'); next(); }}>Citește valorile</button>
+        </div>
+        ${click ? html`<div>
+          <p>O linie cu <span className="mono">Zc = ${item.Zc} Ω</span> este terminată pe <span className="mono">Zs = ${cx(item.r * item.Zc, item.x * item.Zc, 1, ' Ω')}</span>.</p>
+          <p style=${{ marginTop: 6 }}>Normează impedanța și dă click pe diagramă exact unde se află <b>zs</b>. ${res ? '' : 'Ai o singură încercare.'}</p>
+        </div>` : html`<div>
+          <p>Punctul <b>P</b> este un punct normat de pe diagramă (fără valori scrise).</p>
+          <p style=${{ marginTop: 6 }}>Citește: <b>${def.name}</b></p>
+          <div style=${{ display: 'flex', gap: 8, marginTop: 10, alignItems: 'end' }}>
+            <div style=${{ flex: 1 }}><${Field} id="q-ans" label="Răspunsul tău" unit=${def.unit.trim() || undefined} value=${val} onChange=${setVal} /></div>
+            <button className="btn btn-primary" disabled=${!!res || num(val) === null} onClick=${check}>Verifică</button>
+          </div>
+          ${!res && html`<button className="btn" style=${{ marginTop: 10 }} onClick=${() => setHint(!hint)}>${hint ? 'Ascunde construcțiile' : 'Arată-mi vizual cum se citește'}</button>`}
+        </div>`}
+      </div>
+      ${verdict}
+      <div style=${{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+        <button className="btn btn-primary" onClick=${next}>${res ? 'Următoarea întrebare' : 'Sari peste'}</button>
+        <span className="mono" style=${{ marginLeft: 'auto', color: 'var(--muted)' }}><${Tip} tip="Răspunsuri corecte din total, și seria curentă de răspunsuri corecte consecutive.">scor ${score.ok}/${score.total} · serie ${score.streak}<//></span>
+      </div>
+      <p style=${{ color: 'var(--muted)', fontSize: 12 }}>Toleranțele imită precizia unei citiri grafice pe hârtie: 0.05 în planul Γ la click, iar la citire ±5% pentru r, x, σ, ±0.03 pentru |Γ|, ±4° pentru φΓ și ±0.01 λ pentru poz WTG.</p>
+    </div>
+  </div>`;
+}
+
+/* =============== Aplicația =============== */
+function App() {
+  const [tab, setTab] = useState('sim');
+  const [inp, setInp] = useState({ Zc: '50', Rs: '150', Xs: '50', mode: 'lambda', f: '1', epsr: '1', lambda: '10', l: '3' });
+  const [guided, setGuided] = useState(true);
+  const [step, setStep] = useState(1);
+  const [ov, setOv] = useState({ rx: true, sigma: true, ray: true, rot: true, dmm: true, quarter: false });
+  const [zoom, setZoom] = useState(1);
+  const [exs, setExs] = useState(loadEx);
+  const sim = useMemo(() => {
+    const Zc = num(inp.Zc), Rs = num(inp.Rs), Xs = num(inp.Xs), l = num(inp.l);
+    let lam = null;
+    if (inp.mode === 'lambda') lam = num(inp.lambda);
+    else { const f = num(inp.f), e = inp.epsr === '' ? 1 : num(inp.epsr); if (f > 0 && e > 0) lam = C0 / (f * Math.sqrt(e)); }
+    return { Zc: Zc > 0 ? Zc : 50, ZcOk: Zc > 0, Rs: Math.max(0, Rs === null ? 0 : Rs), Xs: Xs === null ? 0 : Xs, lam: lam > 0 ? lam : null, l };
+  }, [inp]);
+  const c = useMemo(() => calc({ Zc: sim.Zc, Rs: sim.Rs, Xs: sim.Xs, lambda: sim.lam, l: sim.l }), [sim]);
+  const loadExercise = (e) => {
+    setInp({ Zc: String(e.Zc), Rs: String(e.Rs), Xs: String(e.Xs), mode: e.mode, f: e.f == null ? '1' : String(e.f), epsr: e.epsr == null ? '1' : String(e.epsr), lambda: e.lambda == null ? '' : String(e.lambda), l: e.l == null ? '' : String(e.l) });
+    if (e.quarter) { setGuided(false); setOv({ rx: true, sigma: true, ray: false, rot: false, dmm: true, quarter: true }); }
+    else { setGuided(true); setStep(1); }
+    setTab('sim');
+  };
+  const tabs = [['sim', 'Explorator vizual'], ['ex', 'Manager exerciții'], ['quiz', 'Antrenament și quiz']];
+  return html`<div className="wrap">
+    <header style=${{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
+      <div>
+        <h1 style=${{ fontSize: 22, fontWeight: 600, letterSpacing: '-0.01em' }}>Atelier Smith Chart</h1>
+        <div style=${{ color: 'var(--muted)' }}>Microunde: cum se citește și cum se rezolvă o problemă pe diagrama Smith</div>
+      </div>
+      <div className="mono" style=${{ fontSize: 12, color: 'var(--muted)' }}>z = (1+Γ)/(1−Γ) · r, x · σ · φΓ · poz WTG/WTL</div>
+    </header>
+    <div role="tablist" style=${{ display: 'flex', flexWrap: 'wrap', borderBottom: '1px solid var(--line)', marginBottom: 16 }}>
+      ${tabs.map(([k, n]) => html`<button key=${k} role="tab" className="tab" aria-selected=${tab === k} onClick=${() => setTab(k)}>${n}</button>`)}
+    </div>
+    ${tab === 'sim' && html`<${Explorer} inp=${inp} setInp=${setInp} sim=${sim} c=${c} ov=${ov} setOv=${setOv} guided=${guided} setGuided=${setGuided} step=${step} setStep=${setStep} zoom=${zoom} setZoom=${setZoom} />`}
+    ${tab === 'ex' && html`<${Manager} exs=${exs} setExs=${setExs} onLoad=${loadExercise} />`}
+    ${tab === 'quiz' && html`<${Quiz} />`}
+  </div>`;
+}
+
+if (typeof globalThis.__TEST__ !== 'undefined') {
+  globalThis.__SMITH = { App, Explorer, Manager, Quiz, SmithChart, Rulers, calc, DEFAULT_EX, html, stepContent };
+} else {
+  ReactDOM.createRoot(document.getElementById('root')).render(html`<${App} />`);
+}
+</script>
+
+</body></html>
